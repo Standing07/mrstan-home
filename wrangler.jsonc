@@ -1,0 +1,8 @@
+// mrstan.net 主站（作品集首頁）— Cloudflare Workers 靜態網站設定
+// 純 HTML，不需要 npm build；Cloudflare 連 GitHub 後每次 push 到 main 會自動 npx wrangler deploy
+// 正式網址：https://mrstan.net（在 Cloudflare 後台 Domains 綁定）
+{
+  "name": "mrstan-home",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./public" }
+}

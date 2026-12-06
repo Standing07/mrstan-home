@@ -1,0 +1,14 @@
+{
+  "name": "mrstan-home",
+  "description": "mrstan.net 主站：作品集首頁，列出 power / tree / medals 三個子網站",
+  "tech_stack": ["純 HTML + CSS（無框架、無建置步驟）", "Cloudflare Workers static assets"],
+  "entry_points": ["public/index.html"],
+  "build": "不需要。public/ 資料夾就是網站本身",
+  "local_preview": "根目錄 .claude/launch.json 的 mrstan-home（wrangler dev，port 5265）",
+  "architecture_notes": [
+    "作品截圖在 public/img/，換新截圖時保持同檔名",
+    "首頁數字（215 國、210,931 棵、165 屆）來自各子專案資料檔，更新子專案資料後要回來同步並保留來源年份（R2）",
+    "子網站一律用 <名稱>.mrstan.net，新增作品時同步改 index.html 的作品區、JSON-LD hasPart"
+  ],
+  "custom_instructions": "改完用 preview_start mrstan-home 實看手機與桌機寬度；推送前依 R1 先給本人預覽"
+}
