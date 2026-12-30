@@ -4,16 +4,36 @@
 import math, os, random
 from logos import P, blob, block, cut, smooth, INK, PAPER, MOSS, CLAY, OCHRE, BARK, RIVER
 
-W, H = 1600, 640
+K = .72            # 整張圖的高度與每個圖案都縮成原稿的 72%；左右位置不變，畫面因此比較鬆
+W, H = 1600, 460
 HERE = os.path.dirname(os.path.abspath(__file__))
 WHEAT = '#ecd6a4'
 o = []
 
 
+class small:
+    """把這一段畫的東西以 (x, y) 為基準縮小；to_y 是縮小後基準點要落在的高度（預設原地）。"""
+    def __init__(self, x, y, to_y=None):
+        self.x, self.y, self.ty = x, y, y if to_y is None else to_y
+
+    def __enter__(self):
+        self.n = len(o)
+        return self
+
+    def __exit__(self, *_):
+        body = ''.join(o[self.n:])
+        del o[self.n:]
+        o.append(f'<g transform="translate({self.x:.1f} {self.ty:.1f}) scale({K}) translate({-self.x:.1f} {-self.y:.1f})">{body}</g>')
+
+    def pt(self, x, y):
+        return self.x + (x - self.x) * K, self.ty + (y - self.y) * K
+
+
+
 def ridge(ys, seed, wob, color):
     r = random.Random(seed)
     n = len(ys)
-    pts = [(-40 + (W + 80) * i / (n - 1), y + r.uniform(-wob, wob)) for i, y in enumerate(ys)]
+    pts = [(-40 + (W + 80) * i / (n - 1), y * K + r.uniform(-wob, wob)) for i, y in enumerate(ys)]
     o.append(P(smooth(pts, closed=False) + f'L{W+40} {H+20}L-40 {H+20}Z', color))
     return pts
 
@@ -110,17 +130,19 @@ def arc(cx, cy, r, a0, a1, n):
 # 彎月：斜躺著，兩端收尖；星星在另一邊，隔一段距離
 MX, MY, MR = 1322, 150, 72
 ox, oy = MX + 33 * math.cos(math.radians(-32)), MY + 33 * math.sin(math.radians(-32))
-outer, inner = arc(MX, MY, MR, 59.4 - 32, 300.6 - 32, 14), arc(ox, oy, 62, 270.4 - 32, 89.6 - 32, 10)
-o.append(P(smooth(outer, closed=False) + 'L' + smooth(inner, closed=False)[1:] + 'Z', '#dc9f35'))
-for i in range(3):
-    o.append(P(cut(arc(MX, MY, MR - 10 - i * 8, 100 + i * 10, 196 - i * 10, 6), .8, 3.2, 8 + i), PAPER))
+with small(MX, MY, MY * K):
+    outer, inner = arc(MX, MY, MR, 59.4 - 32, 300.6 - 32, 14), arc(ox, oy, 62, 270.4 - 32, 89.6 - 32, 10)
+    o.append(P(smooth(outer, closed=False) + 'L' + smooth(inner, closed=False)[1:] + 'Z', '#dc9f35'))
+    for i in range(3):
+        o.append(P(cut(arc(MX, MY, MR - 10 - i * 8, 100 + i * 10, 196 - i * 10, 6), .8, 3.2, 8 + i), PAPER))
 sx, sy = 1150, 116
-star = []
-for i in range(10):
-    a, r = math.radians(-80 + i * 36), (33 if i % 2 == 0 else 16)
-    star.append((sx + r * math.cos(a), sy + r * math.sin(a)))
-o.append(f'<path d="M{"L".join("%.1f %.1f" % q for q in star)}Z" fill="{CLAY}" stroke="{CLAY}" stroke-width="9" stroke-linejoin="round"/>')
-o.append(P(cut([(sx - 13, sy + 9), (sx - 4, sy + 1), (sx + 2, sy - 14)], .6, 3.4, 5), PAPER))
+with small(sx, sy, sy * K):
+    star = []
+    for i in range(10):
+        a, r = math.radians(-80 + i * 36), (33 if i % 2 == 0 else 16)
+        star.append((sx + r * math.cos(a), sy + r * math.sin(a)))
+    o.append(f'<path d="M{"L".join("%.1f %.1f" % q for q in star)}Z" fill="{CLAY}" stroke="{CLAY}" stroke-width="9" stroke-linejoin="round"/>')
+    o.append(P(cut([(sx - 13, sy + 9), (sx - 4, sy + 1), (sx + 2, sy - 14)], .6, 3.4, 5), PAPER))
 # 深色遠山：讓白色風機跳出來
 ridge([252, 238, 206, 166, 130, 136, 188, 234, 262, 270, 262, 246, 238], 9, 4, '#86998a')
 far = ridge([300, 282, 262, 268, 292, 300, 290, 284, 290, 300, 282, 268, 276], 10, 5, '#c2b57c')
@@ -156,50 +178,43 @@ def puff(x, y, s, color, seed):
         o.append(P(blob(x + dx * s, y + dy * s, r * s, r * s * .86, seed + i, .04, 10), color))
 
 
-for x, h, a, r in ((520, 164, 28, 64), (640, 138, 70, 54)):
-    turbine(x, at(mid, x) + 6, h, a, r)
-
-# 燃煤電廠：一根煙囪
-gx, gy = 66, at(mid, 130) + 14
-o.append(P(cut([(gx + 28, gy - 162), (gx + 52, gy - 190), (gx + 92, gy - 196), (gx + 136, gy - 216)], 7, 26, 5, 2), '#8b7a63'))
-box(gx + 16, gy - 156, 23, 158, INK, 3)
-box(gx + 16, gy - 136, 23, 14, CLAY, 4)
-chub(gx, gy - 64, 104, 66, BARK, 5, .12)
-for k in range(3):
-    box(gx + 13 + k * 29, gy - 46, 17, 19, '#e9b44f', 6 + k, .6)
+for x, h, a, r in ((560, 172, 28, 66), (662, 142, 70, 55)):
+    y = at(mid, x) + 6
+    with small(x, y):
+        turbine(x, y, h, a, r)
 
 # 核電廠：胖冷卻塔＋圓頂反應爐，圓頂上一個原子
-nx, ny = 262, at(mid, 350) + 18
-puff(nx + 42, ny - 132, .92, PAPER, 90)
-o.append(P(smooth([(nx - 6, ny + 2), (nx + 6, ny - 44), (nx + 16, ny - 78), (nx + 8, ny - 114)], closed=False)
-           + 'L' + smooth([(nx + 84, ny - 114), (nx + 76, ny - 78), (nx + 86, ny - 44), (nx + 98, ny + 2)], closed=False)[1:] + 'Z', '#e6d3ab'))
-o.append(P(blob(nx + 46, ny - 114, 38, 7, 95, .02, 12), '#b39a6d'))
-box(nx + 13, ny - 90, 66, 11, CLAY, 96, .8)
-o.append(P('M%.1f %.1fL%.1f %.1f' % (nx + 104, ny + 2, nx + 104, ny - 50) + 'C%.1f %.1f %.1f %.1f %.1f %.1f' % (nx + 106, ny - 104, nx + 186, ny - 104, nx + 188, ny - 50) + 'L%.1f %.1fZ' % (nx + 188, ny + 2), PAPER))
-box(nx + 101, ny - 14, 90, 17, '#c5ab7a', 98, .8)
-for rot in (0, 60, 120):
-    o.append(f'<ellipse cx="{nx+146}" cy="{ny-47:.1f}" rx="25" ry="9.5" transform="rotate({rot} {nx+146} {ny-47:.1f})" fill="none" stroke="{MOSS}" stroke-width="3.2"/>')
-o.append(P(blob(nx + 146, ny - 47, 5.5, 5.5, 99, .05, 8), CLAY))
-
+nx, ny = 262, at(mid, 330) + 13
+with small(nx, ny) as nuke:
+    puff(nx + 42, ny - 132, .92, PAPER, 90)
+    o.append(P(smooth([(nx - 6, ny + 2), (nx + 6, ny - 44), (nx + 16, ny - 78), (nx + 8, ny - 114)], closed=False)
+               + 'L' + smooth([(nx + 84, ny - 114), (nx + 76, ny - 78), (nx + 86, ny - 44), (nx + 98, ny + 2)], closed=False)[1:] + 'Z', '#e6d3ab'))
+    o.append(P(blob(nx + 46, ny - 114, 38, 7, 95, .02, 12), '#b39a6d'))
+    box(nx + 13, ny - 90, 66, 11, CLAY, 96, .8)
+    o.append(P('M%.1f %.1fL%.1f %.1f' % (nx + 104, ny + 2, nx + 104, ny - 50) + 'C%.1f %.1f %.1f %.1f %.1f %.1f' % (nx + 106, ny - 104, nx + 186, ny - 104, nx + 188, ny - 50) + 'L%.1f %.1fZ' % (nx + 188, ny + 2), PAPER))
+    box(nx + 101, ny - 14, 90, 17, '#c5ab7a', 98, .8)
+    for rot in (0, 60, 120):
+        o.append(f'<ellipse cx="{nx+146}" cy="{ny-47:.1f}" rx="25" ry="9.5" transform="rotate({rot} {nx+146} {ny-47:.1f})" fill="none" stroke="{MOSS}" stroke-width="3.2"/>')
+    o.append(P(blob(nx + 146, ny - 47, 5.5, 5.5, 99, .05, 8), CLAY))
 # ── 電線 ──
-towers = [(762, 112), (892, 104)]
-tops = [(x, at(mid, x) + 8, h) for x, h in towers]
-arms = [[(nx + 184, ny - 62)]] + [[(x, y - .84 * h)] for x, y, h in tops] + [[(1064, 380)]]     # 一條線就夠
+towers = [(800, 118 * K), (928, 110 * K)]
+tops = [(x, at(mid, x) + 6, h) for x, h in towers]
+arms = [[nuke.pt(nx + 184, ny - 62)]] + [[(x, y - .84 * h)] for x, y, h in tops] + [[(1062, 446 * K - 66 * K)]]     # 一條線就夠
 for p0, p1 in zip(arms, arms[1:]):
     for a, b in zip(p0, p1):
-        o.append(P(cut([(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 22 * math.sin(math.pi * t)) for t in (0, .2, .4, .6, .8, 1)], 1.8, 2, 5, 0), INK))
+        o.append(P(cut([(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 16 * math.sin(math.pi * t)) for t in (0, .2, .4, .6, .8, 1)], 1.8, 2, 5, 0), INK))
 for t in tops:
     pylon(*t)
 
 field = ridge([446, 440, 436, 430, 424, 420, 418, 420, 424, 428, 432, 436, 440], 30, 3, OCHRE)
-furrows(field, 1, 46, '#d6a044', 31, w=5)
+furrows(field, 1, 33, '#d6a044', 31, w=4)
 
 # 太陽能板：三片
-for k in range(3):
-    x, y = 800 + k * 82, 478
-    shape([(x + 14, y), (x + 76, y), (x + 62, y + 34), (x, y + 34)], '#2f5560', k, .8)
-    line((x + 8, y + 17), (x + 69, y + 17), 2, '#a9c0b4', k)
-
+with small(800, 478, 478 * K):
+    for k in range(3):
+        x, y = 800 + k * 82, 478
+        shape([(x + 14, y), (x + 76, y), (x + 62, y + 34), (x, y + 34)], '#2f5560', k, .8)
+        line((x + 8, y + 17), (x + 69, y + 17), 2, '#a9c0b4', k)
 # ── 電用到哪裡去 ──
 # 資料中心：一個白盒子、一排亮燈的機櫃、一行字
 base = 446
@@ -223,19 +238,21 @@ def word(t, x, y, w, h, gap, sw, color):
 
 
 hx, hw = 1058, 148
-chub(hx, base - 84, hw, 86, PAPER, 11, .08)
-word('DATA CENTER', hx + 9, base - 61, 9.2, 12.5, 3.4, 2.7, INK)
-for k in range(3):
-    x = hx + 17 + k * 42
-    box(x, base - 51, 30, 42, '#2f4a50', 130 + k, .5)
-    for d in range(2):
-        line((x + 7, base - 38 + d * 16), (x + 23, base - 38 + d * 16), 4, ['#f0b93f', '#9fd0c0'][d], k + d)
+with small(hx, base, base * K):
+    chub(hx, base - 84, hw, 86, PAPER, 11, .08)
+    word('DATA CENTER', hx + 9, base - 61, 9.2, 12.5, 3.4, 2.7, INK)
+    for k in range(3):
+        x = hx + 17 + k * 42
+        box(x, base - 51, 30, 42, '#2f4a50', 130 + k, .5)
+        for d in range(2):
+            line((x + 7, base - 38 + d * 16), (x + 23, base - 38 + d * 16), 4, ['#f0b93f', '#9fd0c0'][d], k + d)
 # 工廠：鋸齒屋頂
-fx, fy = 1262, 432
-box(fx + 66, fy - 106, 15, 50, BARK, 14)
-shape([(fx, fy), (fx, fy - 50), (fx + 42, fy - 76), (fx + 42, fy - 50), (fx + 84, fy - 76), (fx + 84, fy)], CLAY, 12)
-for k in range(2):
-    box(fx + 11 + k * 40, fy - 34, 23, 17, WHEAT, 30 + k, .7)
+fx, fy = 1232, 432
+with small(fx, fy, fy * K):
+    box(fx + 66, fy - 106, 15, 50, BARK, 14)
+    shape([(fx, fy), (fx, fy - 50), (fx + 42, fy - 76), (fx + 42, fy - 50), (fx + 84, fy - 76), (fx + 84, fy)], CLAY, 12)
+    for k in range(2):
+        box(fx + 11 + k * 40, fy - 34, 23, 17, WHEAT, 30 + k, .7)
 # 人家，窗戶亮著
 def house(x, y, w, h, wall, roof, seed):
     box(x, y - h, w, h, wall, seed)
@@ -247,10 +264,11 @@ def house(x, y, w, h, wall, roof, seed):
 ridge([460, 470, 487, 510, 534, 554, 560, 553, 546, 540, 535, 531, 528], 40, 1, '#5d6b34')
 UP = [(-40, 474), (150, 491), (340, 520), (520, 560), (680, 608), (790, 662)]      # 路的遠側邊
 LOW = [(-40, 499), (100, 522), (235, 557), (350, 601), (420, 634), (470, 662)]     # 路的近側邊
+UP, LOW = [[(x, y * K) for x, y in q] for q in (UP, LOW)]
 
 
 def tree_h(y):   # 越靠近畫面下方越近、越高
-    return 60 + (y - 474) * .5
+    return (60 + (y / K - 474) * .5) * K
 
 
 # 兩側的樹左右錯開，樹冠不要疊在一起
@@ -258,32 +276,33 @@ for i, (kind, x) in enumerate((('樟樹', 60), ('欒樹', 226), ('小葉欖仁',
     y = at(UP, x)
     tree(kind, x, y - 5, tree_h(y), 400 + i * 10)
 o.append(P(smooth(UP, closed=False) + 'L' + smooth(LOW[::-1], closed=False)[1:] + 'Z', '#6e6353'))
-o.append(P(cut(UP, 3, 7, 1, .3), PAPER))
-o.append(P(cut(LOW, 3, 7, 2, .3), PAPER))
+o.append(P(cut(UP, 2, 5, 1, .3), PAPER))
+o.append(P(cut(LOW, 2, 5, 2, .3), PAPER))
 MIDL = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(UP, LOW)]
 x = -20
 while x < 600:
     L_ = 26 + (x + 40) * .055
-    line((x, at(MIDL, x)), (x + L_, at(MIDL, x + L_)), 3.5 + (x + 40) * .006, WHEAT, x)
+    line((x, at(MIDL, x)), (x + L_, at(MIDL, x + L_)), 2.6 + (x + 40) * .006, WHEAT, x)
     x += L_ * 1.9
-tree('鳳凰木', 84, 600, 92, 600)
-tree('楓香', 236, 628, 100, 610)
+tree('鳳凰木', 84, 600 * K, 92 * K, 600)
+tree('楓香', 236, 628 * K, 100 * K, 610)
 
 # 路邊的人家（近景），窗戶亮著
-house(1430, 608, 104, 74, PAPER, '#7d3a22', 40)
+with small(1366, 608, 608 * K):
+    house(1366, 608, 104, 74, PAPER, '#7d3a22', 40)
 # 聖誕樹：三層、一串燈、頂上一顆星
-tx, ty = 1340, 612
-box(tx - 7, ty - 18, 14, 20, BARK, 60)
-for k, (b, w, t) in enumerate(((14, 48, 66), (48, 38, 98), (80, 27, 128))):
-    shape([(tx - w, ty - b), (tx, ty - t), (tx + w, ty - b), (tx, ty - b + 7)], ['#274a33', '#2f573c', '#274a33'][k], 61 + k)
-for k, (b, w) in enumerate(((27, 34), (60, 25))):
-    q = [(tx - w + 2 * w * t / 4, ty - b - 7 * (t / 4) + 7 * math.sin(math.pi * t / 4)) for t in range(5)]
-    o.append(P(cut(q, 1.6, 2, 64 + k, 0), '#e9d9ae'))
-    for t, (a, b_) in enumerate(q):
-        o.append(P(blob(a, b_ + 2, 4.6, 4.6, t, .04, 8), ['#f0b93f', '#d8482f', '#fbf3e0', '#7fb8c4'][(t + k) % 4]))
-q = [(tx + (13 if i % 2 == 0 else 5.5) * math.cos(math.radians(-90 + i * 36)), ty - 134 + (13 if i % 2 == 0 else 5.5) * math.sin(math.radians(-90 + i * 36))) for i in range(10)]
-o.append(f'<path d="M{"L".join("%.1f %.1f" % c for c in q)}Z" fill="#f0b93f" stroke="#f0b93f" stroke-width="3" stroke-linejoin="round"/>')
-
+tx, ty = 1304, 612
+with small(tx, ty, ty * K):
+    box(tx - 7, ty - 18, 14, 20, BARK, 60)
+    for k, (b, w, t) in enumerate(((14, 48, 66), (48, 38, 98), (80, 27, 128))):
+        shape([(tx - w, ty - b), (tx, ty - t), (tx + w, ty - b), (tx, ty - b + 7)], ['#274a33', '#2f573c', '#274a33'][k], 61 + k)
+    for k, (b, w) in enumerate(((27, 34), (60, 25))):
+        q = [(tx - w + 2 * w * t / 4, ty - b - 7 * (t / 4) + 7 * math.sin(math.pi * t / 4)) for t in range(5)]
+        o.append(P(cut(q, 1.6, 2, 64 + k, 0), '#e9d9ae'))
+        for t, (a, b_) in enumerate(q):
+            o.append(P(blob(a, b_ + 2, 4.6, 4.6, t, .04, 8), ['#f0b93f', '#d8482f', '#fbf3e0', '#7fb8c4'][(t + k) % 4]))
+    q = [(tx + (13 if i % 2 == 0 else 5.5) * math.cos(math.radians(-90 + i * 36)), ty - 134 + (13 if i % 2 == 0 else 5.5) * math.sin(math.radians(-90 + i * 36))) for i in range(10)]
+    o.append(f'<path d="M{"L".join("%.1f %.1f" % c for c in q)}Z" fill="#f0b93f" stroke="#f0b93f" stroke-width="3" stroke-linejoin="round"/>')
 out = os.path.join(HERE, '..', 'public', 'img', 'land.svg')
 open(out, 'w', encoding='utf8').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMax slice">{"".join(o)}</svg>\n')
 print(os.path.getsize(out), 'bytes')
